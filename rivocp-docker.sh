@@ -1,30 +1,30 @@
 #!/usr/bin/env bash
-# ispc3-docker.sh: RivoCP test containers with systemd as PID 1.
+# rivocp-docker.sh: RivoCP test containers with systemd as PID 1.
 #
-#   ./docker/ispc3-docker.sh image   <os>                       build ispc3-<os>:min (os: debian12 | debian13)
-#   ./docker/ispc3-docker.sh install <os> <apache|nginx> [opts] local monorepo autoinstaller -> image ispc3-<os>:<web>
-#   ./docker/ispc3-docker.sh system  <os> <apache|nginx> [opts] autoinstaller without RivoCP -> ispc3-<os>:system-<web>
-#   ./docker/ispc3-docker.sh start   <name> <fqdn> <image> [docker run options...]
-#   ./docker/ispc3-docker.sh update  <name> [<git dir>]         install the working tree with update.php (default: repo root)
-#   ./docker/ispc3-docker.sh sync    <name> [<git dir>]         copy only changed interface/ and server/ files (default: repo root)
-#   ./docker/ispc3-docker.sh join    <slave> <master> [<git dir>]
+#   ./rivocp-docker.sh image   <os>                       build rivocp-<os>:min (os: debian12 | debian13)
+#   ./rivocp-docker.sh install <os> <apache|nginx> [opts] local monorepo autoinstaller -> image rivocp-<os>:<web>
+#   ./rivocp-docker.sh system  <os> <apache|nginx> [opts] autoinstaller without RivoCP -> rivocp-<os>:system-<web>
+#   ./rivocp-docker.sh start   <name> <fqdn> <image> [docker run options...]
+#   ./rivocp-docker.sh update  <name> [<git dir>]         install the working tree with update.php (default: repo root)
+#   ./rivocp-docker.sh sync    <name> [<git dir>]         copy only changed interface/ and server/ files (default: repo root)
+#   ./rivocp-docker.sh join    <slave> <master> [<git dir>]
 #                                                               install RivoCP on <slave> (started from a
 #                                                               system-* image) as a slave of <master>
-#   ./ispc3-docker.sh server  <name>                        run server.sh until the datalog is processed
-#   ./ispc3-docker.sh api-user <name> <user> <password>     remote API user with all functions
-#   ./ispc3-docker.sh pg      <name>                        install PostgreSQL in <name> (PostgreSQL database tests)
-#   ./ispc3-docker.sh sql     <name> <query>                query dbispconfig in <name> (the master)
-#   ./ispc3-docker.sh rm      <name>...                     remove containers and their /var/www volumes
-#   ./ispc3-docker.sh test    <name> [--filter=<re>] [--keep] [<dir>...]
+#   ./rivocp-docker.sh server  <name>                        run server.sh until the datalog is processed
+#   ./rivocp-docker.sh api-user <name> <user> <password>     remote API user with all functions
+#   ./rivocp-docker.sh pg      <name>                        install PostgreSQL in <name> (PostgreSQL database tests)
+#   ./rivocp-docker.sh sql     <name> <query>                query dbispconfig in <name> (the master)
+#   ./rivocp-docker.sh rm      <name>...                     remove containers and their /var/www volumes
+#   ./rivocp-docker.sh test    <name> [--filter=<re>] [--keep] [<dir>...]
 #                                                           run tests/functional (and the *.test.php of each
 #                                                           <dir> on the host) in <name>, see tests/README.md
 #
 # [opts] are extra options of the autoinstaller, e.g. --use-php=8.2 (fewer PHP versions, faster).
-# Environment: FQDN (host name of the image builds, default server1.ispc3.test; start containers of
-# an image with the same host name), MYSQL_ROOT_PW, ADMIN_PW (test passwords), ISPC3_NET (Docker
-# network, default ispc3-net), PRIVILEGED=1 (--privileged instead of the capability list),
-# LOGDIR (default ./ispc3-logs), AI_URL (tarball of the autoinstaller for "system"), BUILD_NAME (name of the
-# build container, default ispc3-build-<os>-<web>-<mode>).
+# Environment: FQDN (host name of the image builds, default server1.rivocp.test; start containers of
+# an image with the same host name), MYSQL_ROOT_PW, ADMIN_PW (test passwords), RIVOCP_NET (Docker
+# network, default rivocp-net), PRIVILEGED=1 (--privileged instead of the capability list),
+# LOGDIR (default ./rivocp-logs), AI_URL (tarball of the autoinstaller for "system"), BUILD_NAME (name of the
+# build container, default rivocp-build-<os>-<web>-<mode>).
 set -euo pipefail
 export MSYS_NO_PATHCONV=1   # no effect on Linux; Git Bash on Windows would rewrite /paths
 
@@ -32,11 +32,11 @@ HERE_POSIX="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$HERE_POSIX/.." && pwd)"   # before cygpath: tar takes "C:/..." for a remote host
 HERE="$HERE_POSIX"
 command -v cygpath >/dev/null 2>&1 && HERE="$(cygpath -m "$HERE")"   # Git Bash: docker.exe needs C:/... paths
-FQDN="${FQDN:-server1.ispc3.test}"
-MYSQL_ROOT_PW="${MYSQL_ROOT_PW:-ispc3root}"
-ADMIN_PW="${ADMIN_PW:-ispc3admin}"   # never "admin"
-NET="${ISPC3_NET:-ispc3-net}"
-LOGDIR="${LOGDIR:-$HERE_POSIX/ispc3-logs}"
+FQDN="${FQDN:-server1.rivocp.test}"
+MYSQL_ROOT_PW="${MYSQL_ROOT_PW:-rivocproot}"
+ADMIN_PW="${ADMIN_PW:-rivocpadmin}"   # never "admin"
+NET="${RIVOCP_NET:-rivocp-net}"
+LOGDIR="${LOGDIR:-$HERE_POSIX/rivocp-logs}"
 mkdir -p "$LOGDIR"
 
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
@@ -76,7 +76,7 @@ wait_boot() {
 # chattr +i on website dirs, Docker can not delete such files: clear the flag first)
 rm_containers() {
 	local n img
-	img="$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^ispc3-debian1[23]:min$' | head -n 1 || true)"
+	img="$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^rivocp-debian1[23]:min$' | head -n 1 || true)"
 	for n in "$@"; do
 		docker rm -f -v "$n" >/dev/null 2>&1 || true
 		if docker volume inspect "$n-www" >/dev/null 2>&1; then
@@ -86,20 +86,20 @@ rm_containers() {
 	done
 }
 
-# post_install <container> <ispc3|system>: container fixes and the test passwords
+# post_install <container> <rivocp|system>: container fixes and the test passwords
 post_install() {
 	docker exec -i -e PW="$MYSQL_ROOT_PW" -e APW="$ADMIN_PW" -e MODE="$2" "$1" bash -s <"$HERE/post-install.sh"
 }
 
-# build <ispc3|system> <os> <web> [autoinstaller options]: runs the autoinstaller in a new container
-# of ispc3-<os>:min and commits it
+# build <rivocp|system> <os> <web> [autoinstaller options]: runs the autoinstaller in a new container
+# of rivocp-<os>:min and commits it
 build() {
 	local mode="$1" os="$2" web="$3" c img opts logf
 	shift 3
 	case "$web" in apache|nginx) ;; *) die "web server must be apache or nginx" ;; esac
-	docker image inspect "ispc3-$os:min" >/dev/null 2>&1 || die "image ispc3-$os:min missing, run: $0 image $os"
-	if [ "$mode" = ispc3 ]; then img="ispc3-$os:$web"; else img="ispc3-$os:system-$web"; fi
-	c="${BUILD_NAME:-ispc3-build-$os-$web-$mode}"; logf="$LOGDIR/$c.log"
+	docker image inspect "rivocp-$os:min" >/dev/null 2>&1 || die "image rivocp-$os:min missing, run: $0 image $os"
+	if [ "$mode" = rivocp ]; then img="rivocp-$os:$web"; else img="rivocp-$os:system-$web"; fi
+	c="${BUILD_NAME:-rivocp-build-$os-$web-$mode}"; logf="$LOGDIR/$c.log"
 	# the options of the HowtoForge guide, plus what a container needs
 	opts="--use-ftp-ports=40110-40210 --no-quota --no-ntp --debug --i-know-what-i-am-doing"
 	[ "$web" = nginx ] && opts="--use-nginx $opts"
@@ -107,16 +107,16 @@ build() {
 	rm_containers "$c"
 	# no volume for /var/www here: its content must go into the image
 	# shellcheck disable=SC2046
-	docker run -d --name "$c" --hostname "$FQDN" $(run_opts) "ispc3-$os:min" >/dev/null
+	docker run -d --name "$c" --hostname "$FQDN" $(run_opts) "rivocp-$os:min" >/dev/null
 	wait_boot "$c"
 	docker cp "$HERE/ai-system-only.php" "$c:/root/ai-system-only.php" >/dev/null
 	copy_src "$c" "$REPO_ROOT"
 	log "Running local monorepo autoinstaller ($mode, $opts) in $c, log: $logf"
-	if [ "$mode" = ispc3 ]; then
+	if [ "$mode" = rivocp ]; then
 		docker exec -e OPTS="$opts" "$c" bash -c '
 			set -e
 			command -v php >/dev/null || { apt-get update -qq && apt-get -y -qq install dialog php-cli php-mbstring; }
-			cd /root/ispconfig3_src/autoinstaller && php -q ispconfig.ai.php --channel=local $OPTS
+			cd /root/ispconfig3_src/autoinstaller && php -q rivocp.ai.php --channel=local $OPTS
 		' </dev/null >"$logf" 2>&1 || true
 	else
 		docker exec -e OPTS="$opts" "$c" bash -c '
@@ -125,10 +125,10 @@ build() {
 			cd /root/ispconfig3_src/autoinstaller && php -q /root/ai-system-only.php /root/ispconfig3_src/autoinstaller $OPTS
 		' </dev/null >"$logf" 2>&1 || true
 	fi
-	# ispconfig.ai.php exits with 0 after an exception too: the result is in the output
+	# rivocp.ai.php exits with 0 after an exception too: the result is in the output
 	if grep -q 'Exception occurred' "$logf" || ! grep -Eq 'Installation ready|AI-SYSTEM-ONLY: done' "$logf"; then
 		tail -n 30 "$logf"
-		docker exec "$c" sh -c 'cat /root/ispconfig-install-log/setup-*.log' >"$LOGDIR/$c-setup.log" 2>&1 || true
+		docker exec "$c" sh -c 'cat /root/rivocp-install-log/setup-*.log' >"$LOGDIR/$c-setup.log" 2>&1 || true
 		die "the autoinstaller failed, see $logf and $LOGDIR/$c-setup.log (container $c kept)"
 	fi
 	post_install "$c" "$mode"
@@ -159,14 +159,14 @@ start() {
 	log "Container $name ($fqdn) started from $img"
 }
 
-# write_ini <name> <join y|n> <master fqdn>: /root/ispc3-auto.ini, the answers of install.php and update.php
+# write_ini <name> <join y|n> <master fqdn>: /root/rivocp-auto.ini, the answers of install.php and update.php
 write_ini() {
 	local name="$1" join="$2" master="$3" fqdn web ui=y
 	fqdn="$(docker exec "$name" hostname -f)"
 	web=nginx
 	docker exec "$name" test -d /etc/apache2 && web=apache
 	[ "$join" = y ] && ui=n
-	docker exec -i "$name" sh -c 'cat > /root/ispc3-auto.ini && chmod 600 /root/ispc3-auto.ini' <<EOF
+	docker exec -i "$name" sh -c 'cat > /root/rivocp-auto.ini && chmod 600 /root/rivocp-auto.ini' <<EOF
 [install]
 language=en
 install_mode=expert
@@ -193,11 +193,11 @@ ssl_cert_locality=Test
 ssl_cert_organisation=RivoCP test
 ssl_cert_organisation_unit=IT
 ssl_cert_common_name=$fqdn
-ssl_cert_email=hostmaster@ispc3.test
+ssl_cert_email=hostmaster@rivocp.test
 
 [expert]
 mysql_ispconfig_user=ispconfig
-mysql_ispconfig_password=ispc3dbpass
+mysql_ispconfig_password=rivocpdbpass
 join_multiserver_setup=$join
 mysql_master_hostname=$master
 mysql_master_port=3306
@@ -241,7 +241,7 @@ EOF
 # in the repository) to /root/ispconfig3_src; a temporary index per run leaves the real one alone
 # src_tree <git dir>: the working tree incl. local changes and untracked files as a git tree object
 src_tree() {
-	(cd "$1" && idx="$(git rev-parse --git-dir)/ispc3-docker.$$.index" && cp "$(git rev-parse --git-dir)/index" "$idx" \
+	(cd "$1" && idx="$(git rev-parse --git-dir)/rivocp-docker.$$.index" && cp "$(git rev-parse --git-dir)/index" "$idx" \
 		&& GIT_INDEX_FILE="$idx" git add -A && GIT_INDEX_FILE="$idx" git write-tree; rm -f "$idx") || die "can not read the working tree of $1"
 }
 
@@ -253,7 +253,7 @@ copy_src() {
 	docker exec "$name" sh -c 'rm -rf /root/ispconfig3_src && mkdir -p /root/ispconfig3_src'
 	(cd "$src" && git -c core.autocrlf=false -c core.eol=lf archive --format=tar "$tree") | docker exec -i "$name" tar -x -C /root/ispconfig3_src
 	docker exec "$name" test -f /root/ispconfig3_src/install/update.php || die "copy to $name failed"
-	echo "$tree" | docker exec -i "$name" sh -c 'cat > /root/ispconfig3_src/.ispc3-tree'
+	echo "$tree" | docker exec -i "$name" sh -c 'cat > /root/ispconfig3_src/.rivocp-tree'
 }
 
 update() {
@@ -263,7 +263,7 @@ update() {
 	master="$(docker exec "$name" php -r 'require "/usr/local/ispconfig/server/lib/config.inc.php"; echo $conf["dbmaster_host"] != "" ? $conf["dbmaster_host"] : $conf["db_host"];')"
 	write_ini "$name" n "$master"
 	log "Running update.php in $name, log: $logf"
-	docker exec "$name" sh -c 'cd /root/ispconfig3_src/install && php -q update.php --autoinstall=/root/ispc3-auto.ini' </dev/null >"$logf" 2>&1 || true
+	docker exec "$name" sh -c 'cd /root/ispconfig3_src/install && php -q update.php --autoinstall=/root/rivocp-auto.ini' </dev/null >"$logf" 2>&1 || true
 	# update.php ends with "Update finished." and exits with 0 also when it stops with die()
 	grep -q '^Update finished\.' "$logf" || { tail -n 30 "$logf"; die "update.php did not finish, see $logf"; }
 	# every update.php run dumps the database (about 300 MB), keep only the newest dump
@@ -271,7 +271,7 @@ update() {
 	# the tests use the remote API, the update disables it while there is no remote user
 	docker exec "$name" sed -i 's/^remote_api_allowed=.*/remote_api_allowed=yes/' /usr/local/ispconfig/security/security_settings.ini
 	# the installed tree, the base of the next sync
-	docker exec "$name" cp /root/ispconfig3_src/.ispc3-tree /root/.ispc3-installed-tree
+	docker exec "$name" cp /root/ispconfig3_src/.rivocp-tree /root/.rivocp-installed-tree
 	# test system: log all PHP messages of panel and server (display_errors stays off); an own local config is kept
 	docker exec "$name" sh -c 'for d in interface server; do f=/usr/local/ispconfig/$d/lib/config.inc.local.php
 		[ -e "$f" ] || { printf "<?php\n\$conf[\"error_reporting\"] = E_ALL;\n" > "$f"; chmod 600 "$f"; [ $d = server ] || chown ispconfig:ispconfig "$f"; }; done'
@@ -283,7 +283,7 @@ update() {
 # 0750), deletes removed files. Changes anywhere else (install/, SQL, templates of the installer) need update.
 sync_src() {
 	local name="$1" src="$2" old new changed other files
-	old="$(docker exec "$name" cat /root/.ispc3-installed-tree 2>/dev/null)" || die "$name: no installed tree, run update first"
+	old="$(docker exec "$name" cat /root/.rivocp-installed-tree 2>/dev/null)" || die "$name: no installed tree, run update first"
 	new="$(src_tree "$src")"
 	if [ "$old" = "$new" ]; then log "$name: nothing to sync"; return 0; fi
 	(cd "$src" && git cat-file -e "$old^{tree}") 2>/dev/null || die "$name: tree $old of the last update is not in $src, run update"
@@ -294,10 +294,10 @@ sync_src() {
 	[ -z "$other" ] || die "changes that need update: $(echo $other)"
 	changed="$(printf '%s\n' "$changed" | grep -E $'^[A-Z]\t(interface|server)/' || true)"
 	log "Syncing $(printf '%s\n' "$changed" | grep -c . || true) files of $src (tree $new) to $name"
-	docker exec "$name" sh -c 'rm -rf /root/ispc3-sync && mkdir -p /root/ispc3-sync'
+	docker exec "$name" sh -c 'rm -rf /root/rivocp-sync && mkdir -p /root/rivocp-sync'
 	mapfile -t files < <(printf '%s\n' "$changed" | grep -v -E $'^(D\t|$)' | cut -f2)
 	if [ "${#files[@]}" -gt 0 ]; then
-		(cd "$src" && git -c core.autocrlf=false -c core.eol=lf archive --format=tar "$new" -- "${files[@]}") | docker exec -i "$name" tar -x -C /root/ispc3-sync
+		(cd "$src" && git -c core.autocrlf=false -c core.eol=lf archive --format=tar "$new" -- "${files[@]}") | docker exec -i "$name" tar -x -C /root/rivocp-sync
 	fi
 	printf '%s\n' "$changed" | docker exec -i "$name" sh -c '
 		set -e
@@ -311,10 +311,10 @@ sync_src() {
 				while [ "$q" != "$p" ]; do chown "$o" "$q"; chmod 750 "$q"; q="$(dirname "$q")"; done; fi
 			if [ -e "$dst" ]; then own="$(stat -c %U:%G "$dst")"; mode="$(stat -c %a "$dst")"
 			else own="$(stat -c %U:%G "$dir")"; mode=750; fi
-			cp "/root/ispc3-sync/$f" "$dst"; chown "$own" "$dst"; chmod "$mode" "$dst"
+			cp "/root/rivocp-sync/$f" "$dst"; chown "$own" "$dst"; chmod "$mode" "$dst"
 		done
-		rm -rf /root/ispc3-sync'
-	echo "$new" | docker exec -i "$name" sh -c 'cat > /root/.ispc3-installed-tree'
+		rm -rf /root/rivocp-sync'
+	echo "$new" | docker exec -i "$name" sh -c 'cat > /root/.rivocp-installed-tree'
 }
 
 join() {
@@ -322,7 +322,7 @@ join() {
 	logf="$LOGDIR/$slave-install.log"
 	mfqdn="$(docker exec "$master" hostname -f)"
 	log "Master $master: MariaDB on all addresses, root login from the network"
-	docker exec "$master" sh -c "printf '[mysqld]\nbind-address = 0.0.0.0\n' > /etc/mysql/mariadb.conf.d/99-ispc3-test.cnf && systemctl restart mariadb"
+	docker exec "$master" sh -c "printf '[mysqld]\nbind-address = 0.0.0.0\n' > /etc/mysql/mariadb.conf.d/99-rivocp-test.cnf && systemctl restart mariadb"
 	docker exec "$master" mysql -e "CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY '$MYSQL_ROOT_PW'; GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION; FLUSH PRIVILEGES;"
 	docker exec "$slave" mysql -h "$mfqdn" -u root "-p$MYSQL_ROOT_PW" -e 'SELECT 1' >/dev/null || die "$slave can not reach the MariaDB of $mfqdn"
 	if [ -n "$src" ]; then
@@ -335,7 +335,7 @@ join() {
 	fi
 	write_ini "$slave" y "$mfqdn"
 	log "Running install.php (expert mode, join $mfqdn) in $slave, log: $logf"
-	docker exec "$slave" sh -c 'cd /root/ispconfig3_src/install && php -q install.php --autoinstall=/root/ispc3-auto.ini' </dev/null >"$logf" 2>&1 || true
+	docker exec "$slave" sh -c 'cd /root/ispconfig3_src/install && php -q install.php --autoinstall=/root/rivocp-auto.ini' </dev/null >"$logf" 2>&1 || true
 	grep -q '^Installation completed\.' "$logf" || { tail -n 30 "$logf"; die "install.php did not finish, see $logf"; }
 	# what the autoinstaller does after install.php: the PHP versions in RivoCP (master database,
 	# then copied into the local one), the PHP-FPM drop-ins, Rspamd started
@@ -398,12 +398,12 @@ pg() {
 	log "$1: PostgreSQL $(docker exec "$1" psql --version | awk '{print $3}') installed"
 }
 
-# run_tests <name> [options] [<dir>...]: copies tests/ and each <dir> into a new directory /root/ispc3-tests.*
+# run_tests <name> [options] [<dir>...]: copies tests/ and each <dir> into a new directory /root/rivocp-tests.*
 # of <name> (parallel runs do not share one) and runs them
 run_tests() {
 	local name="$1" a i=0 d rc=0 args=()
 	shift
-	d="$(docker exec "$name" mktemp -d /root/ispc3-tests.XXXXXX)"
+	d="$(docker exec "$name" mktemp -d /root/rivocp-tests.XXXXXX)"
 	tar -C "$REPO_ROOT" -cf - tests | docker exec -i "$name" tar -x -C "$d"
 	for a in "$@"; do
 		case "$a" in
@@ -419,12 +419,12 @@ run_tests() {
 	[ "$i" -eq 0 ] || args=("$d/tests/functional" "${args[@]}")
 	# no server.sh/cron.sh from cron while the tests run: processDatalog() does not wait for its lock
 	# (a parallel run that paused cron first restores it; the backup of a killed run is restored first)
-	docker exec "$name" sh -c '[ -e /root/.ispc3-crontab ] && ! pgrep -f "tests/ru[n].php" >/dev/null \
-		&& crontab /root/.ispc3-crontab && rm -f /root/.ispc3-crontab' || true
-	if docker exec "$name" sh -c '[ ! -e /root/.ispc3-crontab ] && crontab -l > /root/.ispc3-crontab.new 2>/dev/null \
-		&& mv /root/.ispc3-crontab.new /root/.ispc3-crontab \
-		&& grep -v "/usr/local/ispconfig/server/\(server\|cron\)\.sh" /root/.ispc3-crontab | crontab -'; then
-		trap "docker exec '$name' sh -c 'crontab /root/.ispc3-crontab && rm -f /root/.ispc3-crontab'" EXIT
+	docker exec "$name" sh -c '[ -e /root/.rivocp-crontab ] && ! pgrep -f "tests/ru[n].php" >/dev/null \
+		&& crontab /root/.rivocp-crontab && rm -f /root/.rivocp-crontab' || true
+	if docker exec "$name" sh -c '[ ! -e /root/.rivocp-crontab ] && crontab -l > /root/.rivocp-crontab.new 2>/dev/null \
+		&& mv /root/.rivocp-crontab.new /root/.rivocp-crontab \
+		&& grep -v "/usr/local/ispconfig/server/\(server\|cron\)\.sh" /root/.rivocp-crontab | crontab -'; then
+		trap "docker exec '$name' sh -c 'crontab /root/.rivocp-crontab && rm -f /root/.rivocp-crontab'" EXIT
 	fi
 	docker exec -e ISPC_ADMIN_PASSWORD="$ADMIN_PW" -e ISPC_TEST_VERBOSE "$name" php "$d/tests/run.php" "${args[@]}" || rc=$?
 	docker exec "$name" rm -rf "$d"
@@ -437,8 +437,8 @@ case "$cmd" in
 	image)
 		[ $# -eq 1 ] || die "usage: $0 image debian12|debian13"
 		case "$1" in debian12) base=debian:12 ;; debian13) base=debian:13 ;; *) die "unknown os $1" ;; esac
-		docker build --build-arg BASE_IMAGE="$base" -t "ispc3-$1:min" "$HERE" ;;
-	install) [ $# -ge 2 ] || die "usage: $0 install <os> <web> [opts]"; build ispc3 "$@" ;;
+		docker build --build-arg BASE_IMAGE="$base" -t "rivocp-$1:min" "$HERE" ;;
+	install) [ $# -ge 2 ] || die "usage: $0 install <os> <web> [opts]"; build rivocp "$@" ;;
 	system) [ $# -ge 2 ] || die "usage: $0 system <os> <web> [opts]"; build system "$@" ;;
 	start) [ $# -ge 3 ] || die "usage: $0 start <name> <fqdn> <image> [docker options]"; start "$@" ;;
 	update) [ $# -ge 1 ] && [ $# -le 2 ] || die "usage: $0 update <name> [<git dir>]"; update "$1" "${2:-$REPO_ROOT}" ;;

@@ -6,7 +6,9 @@
   **Official systemd Docker Images, Compose V2 Stack & E2E Test Harness for [RivoCP](https://github.com/RivoCP/rivocp)**
 
   [![Code Quality & Security](https://github.com/RivoCP/docker/actions/workflows/quality.yml/badge.svg)](https://github.com/RivoCP/docker/actions/workflows/quality.yml)
+  [![Security Scanning](https://github.com/RivoCP/docker/actions/workflows/security.yml/badge.svg)](https://github.com/RivoCP/docker/actions/workflows/security.yml)
   [![Publish Image](https://github.com/RivoCP/docker/actions/workflows/release.yml/badge.svg)](https://github.com/RivoCP/docker/actions/workflows/release.yml)
+  [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/RivoCP/docker/badge)](https://scorecard.dev/viewer/?uri=github.com/RivoCP/docker)
   [![GitHub Release](https://img.shields.io/github/v/release/RivoCP/docker?include_prereleases&label=Version&color=brightgreen&logo=github)](https://github.com/RivoCP/docker/releases/latest)
   [![License](https://img.shields.io/badge/License-BSD--3--Clause-blue.svg)](LICENSE)
   [![Support](https://img.shields.io/badge/Support-donate.goover.dev-ff69b4?logo=ko-fi&logoColor=white)](https://donate.goover.dev)
@@ -25,17 +27,19 @@ git clone https://github.com/RivoCP/docker.git rivocp-docker
 cd rivocp-docker
 
 # 1. Build base systemd image
-bash ./ispc3-docker.sh image debian12
+bash ./rivocp-docker.sh image debian12
 
 # 2. Build full RivoCP image
-bash ./ispc3-docker.sh install debian12 apache --use-php=8.5
+bash ./rivocp-docker.sh install debian12 apache --use-php=8.5
 
 # 3. Start container via Docker Compose (Panel: https://127.0.0.1:8080 / :8090)
 docker compose up -d
 ```
 
-## 📚 Related Repositories
+## 📚 Related Repositories & Documentation
 - **Core & Panel:** [RivoCP/rivocp](https://github.com/RivoCP/rivocp)
 - **Bare-Metal AutoInstaller:** [RivoCP/autoinstaller](https://github.com/RivoCP/autoinstaller)
+- **Security Policy:** [SECURITY.md](SECURITY.md)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+- **Contributors:** [CONTRIBUTORS.md](CONTRIBUTORS.md)
 - **Contributors:** [CONTRIBUTORS.md](CONTRIBUTORS.md)

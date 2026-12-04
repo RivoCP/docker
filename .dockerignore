@@ -1,7 +1,7 @@
 .git/
 .github/
 .git-scripts/
-docker/ispc3-logs/
+docker/rivocp-logs/
 docs/
 *.log
 *.bak

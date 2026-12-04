@@ -1,7 +1,7 @@
 # A freshly installed Debian server with systemd as PID 1: the starting point of the
-# ISPConfig autoinstaller (https://get.ispconfig.org). Nothing of ISPConfig is in this image.
-#   docker build --build-arg BASE_IMAGE=debian:12 -t ispc3-debian12:min .
-#   docker build --build-arg BASE_IMAGE=debian:13 -t ispc3-debian13:min .
+# RivoCP autoinstaller (https://get.rivocp.com). Nothing of RivoCP is in this image.
+#   docker build --build-arg BASE_IMAGE=debian:12 -t rivocp-debian12:min .
+#   docker build --build-arg BASE_IMAGE=debian:13 -t rivocp-debian13:min .
 ARG BASE_IMAGE=debian:12
 FROM ${BASE_IMAGE}
 
