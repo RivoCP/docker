@@ -22,9 +22,9 @@ mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED VIA unix_socket OR mysql_nati
 sed -i "s/^password[[:space:]]*=.*/password = $PW/" /etc/mysql/debian.cnf
 if [ "$MODE" = rivocp ]; then
 	# RivoCP keeps the MariaDB root password for the client databases
-	sed -i "s/^\(\$clientdb_password[[:space:]]*=[[:space:]]*\).*/\1'$PW';/" /usr/local/ispconfig/server/lib/mysql_clientdb.conf
+	sed -i "s/^\(\$clientdb_password[[:space:]]*=[[:space:]]*\).*/\1'$PW';/" /usr/local/rivocp/server/lib/mysql_clientdb.conf
 	hash="$(php -r 'echo crypt($argv[1], "\$6\$rounds=5000\$" . bin2hex(random_bytes(8)) . "\$");' "$APW")"
 	mysql dbrivocp -e "UPDATE sys_user SET passwort = '$hash' WHERE username = 'admin'"
 	# the tests use the remote API (off by default on new installations)
-	sed -i 's/^remote_api_allowed=.*/remote_api_allowed=yes/' /usr/local/ispconfig/security/security_settings.ini
+	sed -i 's/^remote_api_allowed=.*/remote_api_allowed=yes/' /usr/local/rivocp/security/security_settings.ini
 fi

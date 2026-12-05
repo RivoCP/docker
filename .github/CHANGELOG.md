@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Upgraded branding assets ([`.github/assets/logo.png`](.github/assets/logo.png), [`.github/assets/logo.svg`](.github/assets/logo.svg), [`.github/assets/social-banner.png`](.github/assets/social-banner.png)) to the new RivoCP flowing-R multi-server cluster identity (< 1 MB).
 
 ### Changed
+- **Full Runtime Cutover to 100% RivoCP Paths & Keys:** Updated `rivocp-auto.ini`, `rivocp-docker.sh`, and `post-install.sh` to `/usr/local/rivocp`, `/var/log/rivocp`, `/root/rivocp_src`, `rivoserver.*`, and `mysql_rivocp_user=rivocp`.
 - **Default Database Renamed to `dbrivocp`:** Updated `rivocp-auto.ini`, `post-install.sh`, and `rivocp-docker.sh` to use `dbrivocp` instead of `dbispconfig`.
 
 ### Added

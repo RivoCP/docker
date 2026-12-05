@@ -116,13 +116,13 @@ build() {
 		docker exec -e OPTS="$opts" "$c" bash -c '
 			set -e
 			command -v php >/dev/null || { apt-get update -qq && apt-get -y -qq install dialog php-cli php-mbstring; }
-			cd /root/ispconfig3_src/autoinstaller && php -q rivocp.ai.php --channel=local $OPTS
+			cd /root/rivocp_src/autoinstaller && php -q rivocp.ai.php --channel=local $OPTS
 		' </dev/null >"$logf" 2>&1 || true
 	else
 		docker exec -e OPTS="$opts" "$c" bash -c '
 			set -e
 			command -v php >/dev/null || { apt-get update -qq && apt-get -y -qq install dialog php-cli php-mbstring; }
-			cd /root/ispconfig3_src/autoinstaller && php -q /root/ai-system-only.php /root/ispconfig3_src/autoinstaller $OPTS
+			cd /root/rivocp_src/autoinstaller && php -q /root/ai-system-only.php /root/rivocp_src/autoinstaller $OPTS
 		' </dev/null >"$logf" 2>&1 || true
 	fi
 	# rivocp.ai.php exits with 0 after an exception too: the result is in the output
@@ -132,7 +132,7 @@ build() {
 		die "the autoinstaller failed, see $logf and $LOGDIR/$c-setup.log (container $c kept)"
 	fi
 	post_install "$c" "$mode"
-	[ "$mode" = system ] || log "RivoCP $(docker exec "$c" sed -n "s/^define('ISPC_APP_VERSION', '\([^']*\)');.*/\1/p" /usr/local/ispconfig/server/lib/config.inc.php) installed"
+	[ "$mode" = system ] || log "RivoCP $(docker exec "$c" sed -n "s/^define('ISPC_APP_VERSION', '\([^']*\)');.*/\1/p" /usr/local/rivocp/server/lib/config.inc.php) installed"
 	docker stop -t 120 "$c" >/dev/null
 	docker commit "$c" "$img" >/dev/null
 	rm_containers "$c"
@@ -178,13 +178,13 @@ mysql_root_password=$MYSQL_ROOT_PW
 mysql_database=dbrivocp
 mysql_charset=utf8mb4
 http_server=$web
-ispconfig_port=8080
-ispconfig_use_ssl=y
-ispconfig_admin_password=$ADMIN_PW
+rivocp_port=8080
+rivocp_use_ssl=y
+rivocp_admin_password=$ADMIN_PW
 create_ssl_server_certs=y
 ignore_hostname_dns=n
-ispconfig_postfix_ssl_symlink=y
-ispconfig_pureftpd_ssl_symlink=y
+rivocp_postfix_ssl_symlink=y
+rivocp_pureftpd_ssl_symlink=y
 
 [ssl_cert]
 ssl_cert_country=DE
@@ -196,8 +196,8 @@ ssl_cert_common_name=$fqdn
 ssl_cert_email=hostmaster@rivocp.test
 
 [expert]
-mysql_ispconfig_user=ispconfig
-mysql_ispconfig_password=rivocpdbpass
+mysql_rivocp_user=rivocp
+mysql_rivocp_password=rivocpdbpass
 join_multiserver_setup=$join
 mysql_master_hostname=$master
 mysql_master_port=3306
@@ -210,7 +210,7 @@ configure_ftp=y
 configure_dns=y
 configure_webserver=y
 configure_firewall=y
-install_ispconfig_web_interface=$ui
+install_rivocp_web_interface=$ui
 
 [update]
 do_backup=no
@@ -222,13 +222,13 @@ mysql_master_root_password=$MYSQL_ROOT_PW
 mysql_master_database=dbrivocp
 reconfigure_permissions_in_master_database=no
 reconfigure_services=yes
-ispconfig_port=8080
-create_new_ispconfig_ssl_cert=no
+rivocp_port=8080
+create_new_rivocp_ssl_cert=no
 reconfigure_crontab=yes
 create_ssl_server_certs=y
 ignore_hostname_dns=n
-ispconfig_postfix_ssl_symlink=y
-ispconfig_pureftpd_ssl_symlink=y
+rivocp_postfix_ssl_symlink=y
+rivocp_pureftpd_ssl_symlink=y
 svc_detect_change_mail_server=yes
 svc_detect_change_web_server=yes
 svc_detect_change_dns_server=yes
@@ -238,7 +238,7 @@ EOF
 }
 
 # copy_src <name> <git dir>: the working tree (tracked and untracked, not ignored files, LF as
-# in the repository) to /root/ispconfig3_src; a temporary index per run leaves the real one alone
+# in the repository) to /root/rivocp_src; a temporary index per run leaves the real one alone
 # src_tree <git dir>: the working tree incl. local changes and untracked files as a git tree object
 src_tree() {
 	(cd "$1" && idx="$(git rev-parse --git-dir)/rivocp-docker.$$.index" && cp "$(git rev-parse --git-dir)/index" "$idx" \
@@ -249,37 +249,37 @@ copy_src() {
 	local name="$1" src="$2" tree head_rev
 	tree="$(src_tree "$src")"
 	head_rev="$(cd "$src" && git rev-parse --short HEAD)"
-	log "Copying $src (tree $tree, $head_rev plus local changes) to $name:/root/ispconfig3_src"
-	docker exec "$name" sh -c 'rm -rf /root/ispconfig3_src && mkdir -p /root/ispconfig3_src'
-	(cd "$src" && git -c core.autocrlf=false -c core.eol=lf archive --format=tar "$tree") | docker exec -i "$name" tar -x -C /root/ispconfig3_src
-	docker exec "$name" test -f /root/ispconfig3_src/install/update.php || die "copy to $name failed"
-	echo "$tree" | docker exec -i "$name" sh -c 'cat > /root/ispconfig3_src/.rivocp-tree'
+	log "Copying $src (tree $tree, $head_rev plus local changes) to $name:/root/rivocp_src"
+	docker exec "$name" sh -c 'rm -rf /root/rivocp_src && mkdir -p /root/rivocp_src'
+	(cd "$src" && git -c core.autocrlf=false -c core.eol=lf archive --format=tar "$tree") | docker exec -i "$name" tar -x -C /root/rivocp_src
+	docker exec "$name" test -f /root/rivocp_src/install/update.php || die "copy to $name failed"
+	echo "$tree" | docker exec -i "$name" sh -c 'cat > /root/rivocp_src/.rivocp-tree'
 }
 
 update() {
 	local name="$1" src="$2" logf master
 	logf="$LOGDIR/$name-update.log"
 	copy_src "$name" "$src"
-	master="$(docker exec "$name" php -r 'require "/usr/local/ispconfig/server/lib/config.inc.php"; echo $conf["dbmaster_host"] != "" ? $conf["dbmaster_host"] : $conf["db_host"];')"
+	master="$(docker exec "$name" php -r 'require "/usr/local/rivocp/server/lib/config.inc.php"; echo $conf["dbmaster_host"] != "" ? $conf["dbmaster_host"] : $conf["db_host"];')"
 	write_ini "$name" n "$master"
 	log "Running update.php in $name, log: $logf"
-	docker exec "$name" sh -c 'cd /root/ispconfig3_src/install && php -q update.php --autoinstall=/root/rivocp-auto.ini' </dev/null >"$logf" 2>&1 || true
+	docker exec "$name" sh -c 'cd /root/rivocp_src/install && php -q update.php --autoinstall=/root/rivocp-auto.ini' </dev/null >"$logf" 2>&1 || true
 	# update.php ends with "Update finished." and exits with 0 also when it stops with die()
 	grep -q '^Update finished\.' "$logf" || { tail -n 30 "$logf"; die "update.php did not finish, see $logf"; }
 	# every update.php run dumps the database (about 300 MB), keep only the newest dump
 	docker exec "$name" sh -c 'ls -t /root/ispconfig_db_backup_*.sql 2>/dev/null | tail -n +2 | xargs -r rm -f'
 	# the tests use the remote API, the update disables it while there is no remote user
-	docker exec "$name" sed -i 's/^remote_api_allowed=.*/remote_api_allowed=yes/' /usr/local/ispconfig/security/security_settings.ini
+	docker exec "$name" sed -i 's/^remote_api_allowed=.*/remote_api_allowed=yes/' /usr/local/rivocp/security/security_settings.ini
 	# the installed tree, the base of the next sync
-	docker exec "$name" cp /root/ispconfig3_src/.rivocp-tree /root/.rivocp-installed-tree
+	docker exec "$name" cp /root/rivocp_src/.rivocp-tree /root/.rivocp-installed-tree
 	# test system: log all PHP messages of panel and server (display_errors stays off); an own local config is kept
-	docker exec "$name" sh -c 'for d in interface server; do f=/usr/local/ispconfig/$d/lib/config.inc.local.php
+	docker exec "$name" sh -c 'for d in interface server; do f=/usr/local/rivocp/$d/lib/config.inc.local.php
 		[ -e "$f" ] || { printf "<?php\n\$conf[\"error_reporting\"] = E_ALL;\n" > "$f"; chmod 600 "$f"; [ $d = server ] || chown ispconfig:ispconfig "$f"; }; done'
-	log "RivoCP $(docker exec "$name" sed -n "s/^define('ISPC_APP_VERSION', '\([^']*\)');.*/\1/p" /usr/local/ispconfig/server/lib/config.inc.php) updated from $src"
+	log "RivoCP $(docker exec "$name" sed -n "s/^define('ISPC_APP_VERSION', '\([^']*\)');.*/\1/p" /usr/local/rivocp/server/lib/config.inc.php) updated from $src"
 }
 
 # sync <name> <git dir>: copies the files of interface/ and server/ that changed since the last update or sync
-# into /usr/local/ispconfig (a changed file keeps its owner and mode, a new one gets those of its directory and
+# into /usr/local/rivocp (a changed file keeps its owner and mode, a new one gets those of its directory and
 # 0750), deletes removed files. Changes anywhere else (install/, SQL, templates of the installer) need update.
 sync_src() {
 	local name="$1" src="$2" old new changed other files
@@ -303,7 +303,7 @@ sync_src() {
 		set -e
 		while IFS="$(printf "\t")" read -r st f; do
 			[ -n "$f" ] || continue
-			dst="/usr/local/ispconfig/$f"
+			dst="/usr/local/rivocp/$f"
 			if [ "$st" = D ]; then rm -f "$dst"; rmdir -p --ignore-fail-on-non-empty "$(dirname "$dst")"; continue; fi
 			dir="$(dirname "$dst")"
 			if [ ! -d "$dir" ]; then p="$dir"; while [ ! -d "$p" ]; do p="$(dirname "$p")"; done
@@ -328,42 +328,42 @@ join() {
 	if [ -n "$src" ]; then
 		copy_src "$slave" "$src"
 	else
-		ver="$(docker exec "$master" sed -n "s/^define('ISPC_APP_VERSION', '\([^']*\)');.*/\1/p" /usr/local/ispconfig/server/lib/config.inc.php)"
+		ver="$(docker exec "$master" sed -n "s/^define('ISPC_APP_VERSION', '\([^']*\)');.*/\1/p" /usr/local/rivocp/server/lib/config.inc.php)"
 		log "Downloading RivoCP $ver (the version of the master) into $slave"
-		docker exec "$slave" sh -c "rm -rf /root/ispconfig3_src && mkdir -p /root/ispconfig3_src && curl -fsSL https://www.ispconfig.org/downloads/RivoCP-$ver.tar.gz | tar -xz -C /root/ispconfig3_src --strip-components=1" \
+		docker exec "$slave" sh -c "rm -rf /root/rivocp_src && mkdir -p /root/rivocp_src && curl -fsSL https://www.ispconfig.org/downloads/RivoCP-$ver.tar.gz | tar -xz -C /root/rivocp_src --strip-components=1" \
 			|| die "download of RivoCP $ver failed"
 	fi
 	write_ini "$slave" y "$mfqdn"
 	log "Running install.php (expert mode, join $mfqdn) in $slave, log: $logf"
-	docker exec "$slave" sh -c 'cd /root/ispconfig3_src/install && php -q install.php --autoinstall=/root/rivocp-auto.ini' </dev/null >"$logf" 2>&1 || true
+	docker exec "$slave" sh -c 'cd /root/rivocp_src/install && php -q install.php --autoinstall=/root/rivocp-auto.ini' </dev/null >"$logf" 2>&1 || true
 	grep -q '^Installation completed\.' "$logf" || { tail -n 30 "$logf"; die "install.php did not finish, see $logf"; }
 	# what the autoinstaller does after install.php: the PHP versions in RivoCP (master database,
 	# then copied into the local one), the PHP-FPM drop-ins, Rspamd started
 	docker exec -i -e PW="$MYSQL_ROOT_PW" -e M="$mfqdn" "$slave" bash -s <<'EOS'
 set -e
-id="$(php -r 'require "/usr/local/ispconfig/server/lib/config.inc.php"; echo (int)$conf["server_id"];')"
+id="$(php -r 'require "/usr/local/rivocp/server/lib/config.inc.php"; echo (int)$conf["server_id"];')"
 for d in /etc/php/*/fpm; do
 	v="$(basename "$(dirname "$d")")"; j="php$(echo "$v" | tr . _)"
 	mysql -h "$M" -u root "-p$PW" dbrivocp -e "INSERT IGNORE INTO server_php (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, server_id, client_id, name, php_fastcgi_binary, php_fastcgi_ini_dir, php_fpm_init_script, php_fpm_ini_dir, php_fpm_pool_dir, php_fpm_socket_dir, php_cli_binary, php_jk_section, active, sortprio) VALUES (1, 1, 'riud', 'riud', '', $id, 0, 'PHP $v', '/usr/bin/php-cgi$v', '/etc/php/$v/cgi', '/etc/init.d/php$v-fpm', '/etc/php/$v/fpm', '/etc/php/$v/fpm/pool.d', '/run/php', '/usr/bin/php$v', '$j', 'y', 0)"
 	mkdir -p "/etc/systemd/system/php$v-fpm.service.d"
-	printf '[Service]\nReadWritePaths=/usr/local/ispconfig/interface/temp\n' > "/etc/systemd/system/php$v-fpm.service.d/ispconfig.conf"
+	printf '[Service]\nReadWritePaths=/usr/local/rivocp/interface/temp\n' > "/etc/systemd/system/php$v-fpm.service.d/ispconfig.conf"
 done
 mysqldump -h "$M" -u root "-p$PW" --single-transaction --skip-triggers --no-create-info --skip-add-locks --skip-comments --compact --replace dbrivocp server_php --where="server_id=$id" | mysql dbrivocp
 systemctl daemon-reload
 for d in /etc/php/*/fpm; do systemctl restart "php$(basename "$(dirname "$d")")-fpm"; done
 systemctl start rspamd
 EOS
-	log "Slave $slave joined $mfqdn as server $(docker exec "$slave" php -r 'require "/usr/local/ispconfig/server/lib/config.inc.php"; echo (int)$conf["server_id"];')"
+	log "Slave $slave joined $mfqdn as server $(docker exec "$slave" php -r 'require "/usr/local/rivocp/server/lib/config.inc.php"; echo (int)$conf["server_id"];')"
 }
 
 # server <name>: server.sh until server.updated reaches the newest datalog entry for this server
 server() {
 	local name="$1" i out st
 	for i in $(seq 1 40); do
-		out="$(docker exec "$name" /usr/local/ispconfig/server/server.sh 2>&1 || true)"
+		out="$(docker exec "$name" /usr/local/rivocp/server/server.sh 2>&1 || true)"
 		[ -z "$out" ] || printf '%s\n' "$out"
 		st="$(docker exec "$name" php -r '
-			require "/usr/local/ispconfig/server/lib/config.inc.php";
+			require "/usr/local/rivocp/server/lib/config.inc.php";
 			$m = $conf["dbmaster_host"] != "" && $conf["dbmaster_host"] != $conf["db_host"];
 			mysqli_report(MYSQLI_REPORT_OFF);
 			$db = $m ? new mysqli($conf["dbmaster_host"], $conf["dbmaster_user"], $conf["dbmaster_password"], $conf["dbmaster_database"], (int)$conf["dbmaster_port"])
@@ -381,7 +381,7 @@ server() {
 api_user() {
 	docker exec -i -e U="$2" -e P="$3" "$1" bash -s <<'EOS'
 set -e
-funcs="$(php -r '$function_list = array(); foreach(glob("/usr/local/ispconfig/interface/web/*/lib/remote.conf.php") as $f) include $f; echo implode(";", array_keys($function_list));')"
+funcs="$(php -r '$function_list = array(); foreach(glob("/usr/local/rivocp/interface/web/*/lib/remote.conf.php") as $f) include $f; echo implode(";", array_keys($function_list));')"
 hash="$(php -r 'echo crypt($argv[1], "\$6\$rounds=5000\$" . bin2hex(random_bytes(8)) . "\$");' "$P")"
 mysql dbrivocp -e "DELETE FROM remote_user WHERE remote_username = '$U';
 	INSERT INTO remote_user (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, remote_username, remote_password, remote_access, remote_ips, remote_functions)
@@ -423,7 +423,7 @@ run_tests() {
 		&& crontab /root/.rivocp-crontab && rm -f /root/.rivocp-crontab' || true
 	if docker exec "$name" sh -c '[ ! -e /root/.rivocp-crontab ] && crontab -l > /root/.rivocp-crontab.new 2>/dev/null \
 		&& mv /root/.rivocp-crontab.new /root/.rivocp-crontab \
-		&& grep -v "/usr/local/ispconfig/server/\(server\|cron\)\.sh" /root/.rivocp-crontab | crontab -'; then
+		&& grep -v "/usr/local/rivocp/server/\(server\|cron\)\.sh" /root/.rivocp-crontab | crontab -'; then
 		trap "docker exec '$name' sh -c 'crontab /root/.rivocp-crontab && rm -f /root/.rivocp-crontab'" EXIT
 	fi
 	docker exec -e ISPC_ADMIN_PASSWORD="$ADMIN_PW" -e ISPC_TEST_VERBOSE "$name" php "$d/tests/run.php" "${args[@]}" || rc=$?
