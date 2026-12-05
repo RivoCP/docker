@@ -13,7 +13,7 @@
 #   ./rivocp-docker.sh server  <name>                        run server.sh until the datalog is processed
 #   ./rivocp-docker.sh api-user <name> <user> <password>     remote API user with all functions
 #   ./rivocp-docker.sh pg      <name>                        install PostgreSQL in <name> (PostgreSQL database tests)
-#   ./rivocp-docker.sh sql     <name> <query>                query dbispconfig in <name> (the master)
+#   ./rivocp-docker.sh sql     <name> <query>                query dbrivocp in <name> (the master)
 #   ./rivocp-docker.sh rm      <name>...                     remove containers and their /var/www volumes
 #   ./rivocp-docker.sh test    <name> [--filter=<re>] [--keep] [<dir>...]
 #                                                           run tests/functional (and the *.test.php of each
@@ -175,7 +175,7 @@ mysql_hostname=localhost
 mysql_port=3306
 mysql_root_user=root
 mysql_root_password=$MYSQL_ROOT_PW
-mysql_database=dbispconfig
+mysql_database=dbrivocp
 mysql_charset=utf8mb4
 http_server=$web
 ispconfig_port=8080
@@ -203,7 +203,7 @@ mysql_master_hostname=$master
 mysql_master_port=3306
 mysql_master_root_user=root
 mysql_master_root_password=$MYSQL_ROOT_PW
-mysql_master_database=dbispconfig
+mysql_master_database=dbrivocp
 configure_mail=y
 configure_jailkit=y
 configure_ftp=y
@@ -219,7 +219,7 @@ mysql_master_hostname=$master
 mysql_master_port=3306
 mysql_master_root_user=root
 mysql_master_root_password=$MYSQL_ROOT_PW
-mysql_master_database=dbispconfig
+mysql_master_database=dbrivocp
 reconfigure_permissions_in_master_database=no
 reconfigure_services=yes
 ispconfig_port=8080
@@ -344,11 +344,11 @@ set -e
 id="$(php -r 'require "/usr/local/ispconfig/server/lib/config.inc.php"; echo (int)$conf["server_id"];')"
 for d in /etc/php/*/fpm; do
 	v="$(basename "$(dirname "$d")")"; j="php$(echo "$v" | tr . _)"
-	mysql -h "$M" -u root "-p$PW" dbispconfig -e "INSERT IGNORE INTO server_php (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, server_id, client_id, name, php_fastcgi_binary, php_fastcgi_ini_dir, php_fpm_init_script, php_fpm_ini_dir, php_fpm_pool_dir, php_fpm_socket_dir, php_cli_binary, php_jk_section, active, sortprio) VALUES (1, 1, 'riud', 'riud', '', $id, 0, 'PHP $v', '/usr/bin/php-cgi$v', '/etc/php/$v/cgi', '/etc/init.d/php$v-fpm', '/etc/php/$v/fpm', '/etc/php/$v/fpm/pool.d', '/run/php', '/usr/bin/php$v', '$j', 'y', 0)"
+	mysql -h "$M" -u root "-p$PW" dbrivocp -e "INSERT IGNORE INTO server_php (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, server_id, client_id, name, php_fastcgi_binary, php_fastcgi_ini_dir, php_fpm_init_script, php_fpm_ini_dir, php_fpm_pool_dir, php_fpm_socket_dir, php_cli_binary, php_jk_section, active, sortprio) VALUES (1, 1, 'riud', 'riud', '', $id, 0, 'PHP $v', '/usr/bin/php-cgi$v', '/etc/php/$v/cgi', '/etc/init.d/php$v-fpm', '/etc/php/$v/fpm', '/etc/php/$v/fpm/pool.d', '/run/php', '/usr/bin/php$v', '$j', 'y', 0)"
 	mkdir -p "/etc/systemd/system/php$v-fpm.service.d"
 	printf '[Service]\nReadWritePaths=/usr/local/ispconfig/interface/temp\n' > "/etc/systemd/system/php$v-fpm.service.d/ispconfig.conf"
 done
-mysqldump -h "$M" -u root "-p$PW" --single-transaction --skip-triggers --no-create-info --skip-add-locks --skip-comments --compact --replace dbispconfig server_php --where="server_id=$id" | mysql dbispconfig
+mysqldump -h "$M" -u root "-p$PW" --single-transaction --skip-triggers --no-create-info --skip-add-locks --skip-comments --compact --replace dbrivocp server_php --where="server_id=$id" | mysql dbrivocp
 systemctl daemon-reload
 for d in /etc/php/*/fpm; do systemctl restart "php$(basename "$(dirname "$d")")-fpm"; done
 systemctl start rspamd
@@ -383,7 +383,7 @@ api_user() {
 set -e
 funcs="$(php -r '$function_list = array(); foreach(glob("/usr/local/ispconfig/interface/web/*/lib/remote.conf.php") as $f) include $f; echo implode(";", array_keys($function_list));')"
 hash="$(php -r 'echo crypt($argv[1], "\$6\$rounds=5000\$" . bin2hex(random_bytes(8)) . "\$");' "$P")"
-mysql dbispconfig -e "DELETE FROM remote_user WHERE remote_username = '$U';
+mysql dbrivocp -e "DELETE FROM remote_user WHERE remote_username = '$U';
 	INSERT INTO remote_user (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, remote_username, remote_password, remote_access, remote_ips, remote_functions)
 	VALUES (1, 1, 'riud', 'riud', '$U', '$hash', 'y', '', '$funcs')"
 EOS
@@ -448,7 +448,7 @@ case "$cmd" in
 	api-user) [ $# -eq 3 ] || die "usage: $0 api-user <name> <user> <password>"; api_user "$@" ;;
 	pg) [ $# -eq 1 ] || die "usage: $0 pg <name>"; pg "$1" ;;
 	test) [ $# -ge 1 ] || die "usage: $0 test <name> [--filter=<re>] [--keep] [<dir>...]"; run_tests "$@" ;;
-	sql) [ $# -eq 2 ] || die "usage: $0 sql <name> <query>"; docker exec "$1" mysql -t dbispconfig -e "$2" ;;
+	sql) [ $# -eq 2 ] || die "usage: $0 sql <name> <query>"; docker exec "$1" mysql -t dbrivocp -e "$2" ;;
 	rm) [ $# -ge 1 ] || die "usage: $0 rm <name>..."; rm_containers "$@" ;;
 	*) sed -n '2,28p' "$0"; exit 2 ;;
 esac
