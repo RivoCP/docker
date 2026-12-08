@@ -2,7 +2,8 @@
 # RivoCP autoinstaller (https://get.rivocp.com). Nothing of RivoCP is in this image.
 #   docker build --build-arg BASE_IMAGE=debian:12 -t rivocp-debian12:min .
 #   docker build --build-arg BASE_IMAGE=debian:13 -t rivocp-debian13:min .
-ARG BASE_IMAGE=debian:12
+# trivy:ignore:AVD-DS-0002 (systemd PID 1 container requires root to boot system units)
+ARG BASE_IMAGE=debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
 FROM ${BASE_IMAGE}
 
 ENV container=docker \
@@ -39,6 +40,8 @@ RUN rm -f /usr/sbin/policy-rc.d \
 
 COPY container-init /usr/local/sbin/container-init
 RUN chmod 0755 /usr/local/sbin/container-init
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD systemctl is-system-running --quiet || [ "$(systemctl is-system-running 2>/dev/null)" = "degraded" ]
 
 STOPSIGNAL SIGRTMIN+3
 ENTRYPOINT ["/usr/local/sbin/container-init"]
