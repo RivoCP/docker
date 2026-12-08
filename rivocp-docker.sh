@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # rivocp-docker.sh: RivoCP test containers with systemd as PID 1.
 #
-#   ./rivocp-docker.sh image   <os>                       build rivocp-<os>:min (os: debian12 | debian13)
-#   ./rivocp-docker.sh install <os> <apache|nginx> [opts] local monorepo autoinstaller -> image rivocp-<os>:<web>
-#   ./rivocp-docker.sh system  <os> <apache|nginx> [opts] autoinstaller without RivoCP -> rivocp-<os>:system-<web>
+#   ./rivocp-docker.sh image   <os>                       build rivocp-<os>:min (os: debian12|debian13|ubuntu2204|ubuntu2404|ubuntu2604)
+#   ./rivocp-docker.sh install <os> <apache|nginx|hybrid> [opts] autoinstaller -> image rivocp-<os>:<web>
+#   ./rivocp-docker.sh system  <os> <apache|nginx|hybrid> [opts] autoinstaller without RivoCP -> rivocp-<os>:system-<web>
 #   ./rivocp-docker.sh start   <name> <fqdn> <image> [docker run options...]
 #   ./rivocp-docker.sh update  <name> [<git dir>]         install the working tree with update.php (default: repo root)
 #   ./rivocp-docker.sh sync    <name> [<git dir>]         copy only changed interface/ and server/ files (default: repo root)
@@ -76,7 +76,7 @@ wait_boot() {
 # chattr +i on website dirs, Docker can not delete such files: clear the flag first)
 rm_containers() {
 	local n img
-	img="$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^rivocp-debian1[23]:min$' | head -n 1 || true)"
+	img="$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^rivocp-(debian1[23]|ubuntu2[246]04):min$' | head -n 1 || true)"
 	for n in "$@"; do
 		docker rm -f -v "$n" >/dev/null 2>&1 || true
 		if docker volume inspect "$n-www" >/dev/null 2>&1; then
@@ -96,13 +96,13 @@ post_install() {
 build() {
 	local mode="$1" os="$2" web="$3" c img opts logf
 	shift 3
-	case "$web" in apache|nginx) ;; *) die "web server must be apache or nginx" ;; esac
+	case "$web" in apache|nginx|hybrid) ;; *) die "web server must be apache, nginx, or hybrid" ;; esac
 	docker image inspect "rivocp-$os:min" >/dev/null 2>&1 || die "image rivocp-$os:min missing, run: $0 image $os"
 	if [ "$mode" = rivocp ]; then img="rivocp-$os:$web"; else img="rivocp-$os:system-$web"; fi
 	c="${BUILD_NAME:-rivocp-build-$os-$web-$mode}"; logf="$LOGDIR/$c.log"
-	# the options of the HowtoForge guide, plus what a container needs
 	opts="--use-ftp-ports=40110-40210 --no-quota --no-ntp --debug --i-know-what-i-am-doing"
 	[ "$web" = nginx ] && opts="--use-nginx $opts"
+	[ "$web" = hybrid ] && opts="--use-hybrid $opts"
 	opts="$opts $*"
 	rm_containers "$c"
 	# no volume for /var/www here: its content must go into the image
@@ -110,29 +110,34 @@ build() {
 	docker run -d --name "$c" --hostname "$FQDN" $(run_opts) "rivocp-$os:min" >/dev/null
 	wait_boot "$c"
 	docker cp "$HERE/ai-system-only.php" "$c:/root/ai-system-only.php" >/dev/null
-	copy_src "$c" "$REPO_ROOT"
-	log "Running local monorepo autoinstaller ($mode, $opts) in $c, log: $logf"
+	if [ -d "$REPO_ROOT/rivocp-autoinstaller" ]; then
+		docker exec "$c" sh -c 'rm -rf /root/rivocp-autoinstaller && mkdir -p /root/rivocp-autoinstaller'
+		tar -C "$REPO_ROOT/rivocp-autoinstaller" --exclude=.git -cf - . | docker exec -i "$c" tar -x -C /root/rivocp-autoinstaller
+	else
+		docker exec "$c" sh -c 'rm -rf /root/rivocp-autoinstaller && mkdir -p /root/rivocp-autoinstaller && curl -fsSL https://github.com/RivoCP/autoinstaller/archive/refs/heads/main.tar.gz | tar -xz --strip-components=1 -C /root/rivocp-autoinstaller'
+	fi
+	log "Running RivoCP AutoInstaller ($mode, $opts) in $c, log: $logf"
 	if [ "$mode" = rivocp ]; then
 		docker exec -e OPTS="$opts" "$c" bash -c '
 			set -e
 			command -v php >/dev/null || { apt-get update -qq && apt-get -y -qq install dialog php-cli php-mbstring; }
-			cd /root/rivocp_src/autoinstaller && php -q rivocp.ai.php --channel=local $OPTS
+			cd /root/rivocp-autoinstaller && php -q rivocp.ai.php --channel=dev $OPTS
 		' </dev/null >"$logf" 2>&1 || true
 	else
 		docker exec -e OPTS="$opts" "$c" bash -c '
 			set -e
 			command -v php >/dev/null || { apt-get update -qq && apt-get -y -qq install dialog php-cli php-mbstring; }
-			cd /root/rivocp_src/autoinstaller && php -q /root/ai-system-only.php /root/rivocp_src/autoinstaller $OPTS
+			cd /root/rivocp-autoinstaller && php -q /root/ai-system-only.php /root/rivocp-autoinstaller $OPTS
 		' </dev/null >"$logf" 2>&1 || true
 	fi
 	# rivocp.ai.php exits with 0 after an exception too: the result is in the output
-	if grep -q 'Exception occurred' "$logf" || ! grep -Eq 'Installation ready|AI-SYSTEM-ONLY: done' "$logf"; then
+	if grep -q 'Exception occurred' "$logf" || ! grep -Eq 'Installation ready|Setup finished|AI-SYSTEM-ONLY: done' "$logf"; then
 		tail -n 30 "$logf"
 		docker exec "$c" sh -c 'cat /root/rivocp-install-log/setup-*.log' >"$LOGDIR/$c-setup.log" 2>&1 || true
 		die "the autoinstaller failed, see $logf and $LOGDIR/$c-setup.log (container $c kept)"
 	fi
 	post_install "$c" "$mode"
-	[ "$mode" = system ] || log "RivoCP $(docker exec "$c" sed -n "s/^define('ISPC_APP_VERSION', '\([^']*\)');.*/\1/p" /usr/local/rivocp/server/lib/config.inc.php) installed"
+	[ "$mode" = system ] || log "RivoCP installed (agent: $(docker exec "$c" /usr/local/bin/rivocpd --version 2>/dev/null || echo ok))"
 	docker stop -t 120 "$c" >/dev/null
 	docker commit "$c" "$img" >/dev/null
 	rm_containers "$c"
@@ -274,7 +279,7 @@ update() {
 	docker exec "$name" cp /root/rivocp_src/.rivocp-tree /root/.rivocp-installed-tree
 	# test system: log all PHP messages of panel and server (display_errors stays off); an own local config is kept
 	docker exec "$name" sh -c 'for d in interface server; do f=/usr/local/rivocp/$d/lib/config.inc.local.php
-		[ -e "$f" ] || { printf "<?php\n\$conf[\"error_reporting\"] = E_ALL;\n" > "$f"; chmod 600 "$f"; [ $d = server ] || chown ispconfig:ispconfig "$f"; }; done'
+		[ -e "$f" ] || { printf "<?php\n\$conf[\"error_reporting\"] = E_ALL;\n" > "$f"; chmod 600 "$f"; [ $d = server ] || chown rivocp:rivocp "$f"; }; done'
 	log "RivoCP $(docker exec "$name" sed -n "s/^define('ISPC_APP_VERSION', '\([^']*\)');.*/\1/p" /usr/local/rivocp/server/lib/config.inc.php) updated from $src"
 }
 
@@ -328,10 +333,9 @@ join() {
 	if [ -n "$src" ]; then
 		copy_src "$slave" "$src"
 	else
-		ver="$(docker exec "$master" sed -n "s/^define('ISPC_APP_VERSION', '\([^']*\)');.*/\1/p" /usr/local/rivocp/server/lib/config.inc.php)"
-		log "Downloading RivoCP $ver (the version of the master) into $slave"
-		docker exec "$slave" sh -c "rm -rf /root/rivocp_src && mkdir -p /root/rivocp_src && curl -fsSL https://www.ispconfig.org/downloads/RivoCP-$ver.tar.gz | tar -xz -C /root/rivocp_src --strip-components=1" \
-			|| die "download of RivoCP $ver failed"
+		log "Downloading RivoCP main branch into $slave"
+		docker exec "$slave" sh -c "rm -rf /root/rivocp_src && mkdir -p /root/rivocp_src && curl -fsSL https://github.com/RivoCP/rivocp/archive/refs/heads/main.tar.gz | tar -xz -C /root/rivocp_src --strip-components=1" \
+			|| die "download of RivoCP failed"
 	fi
 	write_ini "$slave" y "$mfqdn"
 	log "Running install.php (expert mode, join $mfqdn) in $slave, log: $logf"
@@ -435,8 +439,15 @@ cmd="${1:-}"
 [ $# -gt 0 ] && shift
 case "$cmd" in
 	image)
-		[ $# -eq 1 ] || die "usage: $0 image debian12|debian13"
-		case "$1" in debian12) base=debian:12 ;; debian13) base=debian:13 ;; *) die "unknown os $1" ;; esac
+		[ $# -eq 1 ] || die "usage: $0 image debian12|debian13|ubuntu2204|ubuntu2404|ubuntu2604"
+		case "$1" in
+			debian12)   base=debian:12 ;;
+			debian13)   base=debian:13 ;;
+			ubuntu2204) base=ubuntu:22.04 ;;
+			ubuntu2404) base=ubuntu:24.04 ;;
+			ubuntu2604) base=ubuntu:26.04 ;;
+			*) die "unknown os $1" ;;
+		esac
 		docker build --build-arg BASE_IMAGE="$base" -t "rivocp-$1:min" "$HERE" ;;
 	install) [ $# -ge 2 ] || die "usage: $0 install <os> <web> [opts]"; build rivocp "$@" ;;
 	system) [ $# -ge 2 ] || die "usage: $0 system <os> <web> [opts]"; build system "$@" ;;

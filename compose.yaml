@@ -1,19 +1,19 @@
 # RivoCP — Docker Compose (Compose V2)
 #
-# Prerequisites (one-time image build via local monorepo autoinstaller):
+# Prerequisites (one-time image build via RivoCP AutoInstaller):
 #   bash ./rivocp-docker.sh image debian12
-#   bash ./rivocp-docker.sh install debian12 apache --use-php=8.5
+#   bash ./rivocp-docker.sh install debian12 hybrid --use-php=8.5
 #
 # Start / Stop:
 #   docker compose up -d
 #   docker compose down
 #
-# Panel UI:
-#   https://127.0.0.1:8080/   (admin / rivocpadmin)
+# Panel UI:       https://127.0.0.1:8080/   (admin / rivocpadmin)
+# Beszel Monitor: https://127.0.0.1:8090/
 
 services:
   rivocp:
-    image: ${RIVOCP_IMAGE:-rivocp-debian12:apache}
+    image: ${RIVOCP_IMAGE:-rivocp-debian12:hybrid}
     container_name: ${RIVOCP_CONTAINER:-rivocp-test}
     hostname: ${RIVOCP_FQDN:-server1.rivocp.test}
     cgroup: private
@@ -34,8 +34,7 @@ services:
       - /tmp:exec,mode=1777
     ports:
       - "127.0.0.1:8080:8080"
-      - "127.0.0.1:8081:8081"
-      - "127.0.0.1:${RIVOCP_PORT:-8091}:8090"
+      - "127.0.0.1:${RIVOCP_BESZEL_PORT:-8090}:8090"
       - "127.0.0.1:80:80"
       - "127.0.0.1:443:443"
       - "127.0.0.1:3307:3306"
