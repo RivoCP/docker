@@ -323,7 +323,7 @@ sync_src() {
 }
 
 join() {
-	local slave="$1" master="$2" src="${3:-}" mfqdn ver logf
+	local slave="$1" master="$2" src="${3:-}" mfqdn logf
 	logf="$LOGDIR/$slave-install.log"
 	mfqdn="$(docker exec "$master" hostname -f)"
 	log "Master $master: MariaDB on all addresses, root login from the network"
@@ -428,6 +428,7 @@ run_tests() {
 	if docker exec "$name" sh -c '[ ! -e /root/.rivocp-crontab ] && crontab -l > /root/.rivocp-crontab.new 2>/dev/null \
 		&& mv /root/.rivocp-crontab.new /root/.rivocp-crontab \
 		&& grep -v "/usr/local/rivocp/server/\(server\|cron\)\.sh" /root/.rivocp-crontab | crontab -'; then
+		# shellcheck disable=SC2064
 		trap "docker exec '$name' sh -c 'crontab /root/.rivocp-crontab && rm -f /root/.rivocp-crontab'" EXIT
 	fi
 	docker exec -e ISPC_ADMIN_PASSWORD="$ADMIN_PW" -e ISPC_TEST_VERBOSE "$name" php "$d/tests/run.php" "${args[@]}" || rc=$?

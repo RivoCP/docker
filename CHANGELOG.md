@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **ShellCheck CI Cleanliness (`rivocp-docker.sh`):** Removed unused local variable `ver` (`SC2034`) and annotated intentional `EXIT` trap expansion (`SC2064`).
+
 ## [0.0.1] - 2026-12-08
 
 > **First Public Beta (`0.x.x` development series)** — Official Multi-Arch (`amd64`/`arm64`) systemd Docker base images & Compose V2 stack for RivoCP.
