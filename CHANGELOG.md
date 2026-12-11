@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- **Licensing (`LICENSE`, `README.md`):** Switched `RivoCP/docker` to **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** under `RivoCP Project`.
+
 ### Fixed
 - **ShellCheck CI Cleanliness (`rivocp-docker.sh`):** Removed unused local variable `ver` (`SC2034`) and annotated intentional `EXIT` trap expansion (`SC2064`).
 

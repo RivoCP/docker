@@ -10,7 +10,7 @@
   [![Publish Image](https://github.com/RivoCP/docker/actions/workflows/release.yml/badge.svg)](https://github.com/RivoCP/docker/actions/workflows/release.yml)
   [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/RivoCP/docker/badge)](https://scorecard.dev/viewer/?uri=github.com/RivoCP/docker)
   [![GitHub Release](https://img.shields.io/github/v/release/RivoCP/docker?include_prereleases&label=Version&color=brightgreen&logo=github)](https://github.com/RivoCP/docker/releases/latest)
-  [![License](https://img.shields.io/badge/License-BSD--3--Clause-blue.svg)](LICENSE)
+  [![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
   [![Support](https://img.shields.io/badge/Support-donate.goover.dev-ff69b4?logo=ko-fi&logoColor=white)](https://donate.goover.dev)
 </div>
 
