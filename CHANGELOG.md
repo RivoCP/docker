@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-11
+
 ### Changed
 - **Licensing (`LICENSE`, `README.md`):** Switched `RivoCP/docker` to **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** under `RivoCP Project`.
 
