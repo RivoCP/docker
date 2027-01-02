@@ -278,7 +278,7 @@ update() {
 	# update.php ends with "Update finished." and exits with 0 also when it stops with die()
 	grep -q '^Update finished\.' "$logf" || { tail -n 30 "$logf"; die "update.php did not finish, see $logf"; }
 	# every update.php run dumps the database (about 300 MB), keep only the newest dump
-	docker exec "$name" sh -c 'ls -t /root/ispconfig_db_backup_*.sql 2>/dev/null | tail -n +2 | xargs -r rm -f'
+	docker exec "$name" sh -c 'ls -t /root/rivocp_db_backup_*.sql 2>/dev/null | tail -n +2 | xargs -r rm -f'
 	# the tests use the remote API, the update disables it while there is no remote user
 	docker exec "$name" sed -i 's/^remote_api_allowed=.*/remote_api_allowed=yes/' /usr/local/rivocp/security/security_settings.ini
 	# the installed tree, the base of the next sync
@@ -356,7 +356,7 @@ for d in /etc/php/*/fpm; do
 	v="$(basename "$(dirname "$d")")"; j="php$(echo "$v" | tr . _)"
 	mysql -h "$M" -u root "-p$PW" dbrivocp -e "INSERT IGNORE INTO server_php (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, server_id, client_id, name, php_fastcgi_binary, php_fastcgi_ini_dir, php_fpm_init_script, php_fpm_ini_dir, php_fpm_pool_dir, php_fpm_socket_dir, php_cli_binary, php_jk_section, active, sortprio) VALUES (1, 1, 'riud', 'riud', '', $id, 0, 'PHP $v', '/usr/bin/php-cgi$v', '/etc/php/$v/cgi', '/etc/init.d/php$v-fpm', '/etc/php/$v/fpm', '/etc/php/$v/fpm/pool.d', '/run/php', '/usr/bin/php$v', '$j', 'y', 0)"
 	mkdir -p "/etc/systemd/system/php$v-fpm.service.d"
-	printf '[Service]\nReadWritePaths=/usr/local/rivocp/interface/temp\n' > "/etc/systemd/system/php$v-fpm.service.d/ispconfig.conf"
+	printf '[Service]\nReadWritePaths=/usr/local/rivocp/interface/temp\n' > "/etc/systemd/system/php$v-fpm.service.d/rivocp.conf"
 done
 mysqldump -h "$M" -u root "-p$PW" --single-transaction --skip-triggers --no-create-info --skip-add-locks --skip-comments --compact --replace dbrivocp server_php --where="server_id=$id" | mysql dbrivocp
 systemctl daemon-reload

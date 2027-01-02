@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Removed Remaining Legacy `ispconfig` Filenames (`rivocp-docker.sh`):** Updated database backup cleanup glob (`rivocp_db_backup_*.sql`) and PHP-FPM systemd drop-in filename (`rivocp.conf`) to RivoCP naming.
+
 ## [1.0.0] - 2027-01-02
 
 ### Changed
