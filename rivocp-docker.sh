@@ -2,8 +2,8 @@
 # rivocp-docker.sh: RivoCP test containers with systemd as PID 1.
 #
 #   ./rivocp-docker.sh image   <os>                       build rivocp-<os>:min (os: debian12|debian13|ubuntu2204|ubuntu2404|ubuntu2604)
-#   ./rivocp-docker.sh install <os> <apache|nginx|hybrid> [opts] autoinstaller -> image rivocp-<os>:<web>
-#   ./rivocp-docker.sh system  <os> <apache|nginx|hybrid> [opts] autoinstaller without RivoCP -> rivocp-<os>:system-<web>
+#   ./rivocp-docker.sh install <os> <apache|nginx|hybrid|caddy> [opts] autoinstaller -> image rivocp-<os>:<web>
+#   ./rivocp-docker.sh system  <os> <apache|nginx|hybrid|caddy> [opts] autoinstaller without RivoCP -> rivocp-<os>:system-<web>
 #   ./rivocp-docker.sh start   <name> <fqdn> <image> [docker run options...]
 #   ./rivocp-docker.sh update  <name> [<git dir>]         install the working tree with update.php (default: repo root)
 #   ./rivocp-docker.sh sync    <name> [<git dir>]         copy only changed interface/ and server/ files (default: repo root)
@@ -35,6 +35,7 @@ command -v cygpath >/dev/null 2>&1 && HERE="$(cygpath -m "$HERE")"   # Git Bash:
 FQDN="${FQDN:-server1.rivocp.test}"
 MYSQL_ROOT_PW="${MYSQL_ROOT_PW:-rivocproot}"
 ADMIN_PW="${ADMIN_PW:-rivocpadmin}"   # never "admin"
+CHANNEL="${RIVOCP_CHANNEL:-stable}"
 NET="${RIVOCP_NET:-rivocp-net}"
 LOGDIR="${LOGDIR:-$HERE_POSIX/rivocp-logs}"
 mkdir -p "$LOGDIR"
@@ -80,7 +81,7 @@ rm_containers() {
 	for n in "$@"; do
 		docker rm -f -v "$n" >/dev/null 2>&1 || true
 		if docker volume inspect "$n-www" >/dev/null 2>&1; then
-			docker run --rm --network none --cap-add LINUX_IMMUTABLE -v "$n-www:/v" --entrypoint chattr "${img:-debian:12}" -R -i /v >/dev/null 2>&1 || true
+			docker run --rm --network none --cap-add LINUX_IMMUTABLE -v "$n-www:/v" --entrypoint chattr "${img:-debian:13}" -R -i /v >/dev/null 2>&1 || true
 			docker volume rm "$n-www" >/dev/null
 		fi
 	done
@@ -96,13 +97,14 @@ post_install() {
 build() {
 	local mode="$1" os="$2" web="$3" c img opts logf
 	shift 3
-	case "$web" in apache|nginx|hybrid) ;; *) die "web server must be apache, nginx, or hybrid" ;; esac
+	case "$web" in apache|nginx|hybrid|caddy) ;; *) die "web server must be apache, nginx, hybrid, or caddy" ;; esac
 	docker image inspect "rivocp-$os:min" >/dev/null 2>&1 || die "image rivocp-$os:min missing, run: $0 image $os"
 	if [ "$mode" = rivocp ]; then img="rivocp-$os:$web"; else img="rivocp-$os:system-$web"; fi
 	c="${BUILD_NAME:-rivocp-build-$os-$web-$mode}"; logf="$LOGDIR/$c.log"
 	opts="--use-ftp-ports=40110-40210 --no-quota --no-ntp --debug --i-know-what-i-am-doing"
 	[ "$web" = nginx ] && opts="--use-nginx $opts"
 	[ "$web" = hybrid ] && opts="--use-hybrid $opts"
+	[ "$web" = caddy ] && opts="--use-caddy $opts"
 	opts="$opts $*"
 	rm_containers "$c"
 	# no volume for /var/www here: its content must go into the image
@@ -118,10 +120,10 @@ build() {
 	fi
 	log "Running RivoCP AutoInstaller ($mode, $opts) in $c, log: $logf"
 	if [ "$mode" = rivocp ]; then
-		docker exec -e OPTS="$opts" "$c" bash -c '
+		docker exec -e OPTS="$opts" -e CHANNEL="$CHANNEL" "$c" bash -c '
 			set -e
 			command -v php >/dev/null || { apt-get update -qq && apt-get -y -qq install dialog php-cli php-mbstring; }
-			cd /root/rivocp-autoinstaller && php -q rivocp.ai.php --channel=dev $OPTS
+			cd /root/rivocp-autoinstaller && php -q rivocp.ai.php --channel="$CHANNEL" $OPTS
 		' </dev/null >"$logf" 2>&1 || true
 	else
 		docker exec -e OPTS="$opts" "$c" bash -c '
@@ -169,7 +171,11 @@ write_ini() {
 	local name="$1" join="$2" master="$3" fqdn web ui=y
 	fqdn="$(docker exec "$name" hostname -f)"
 	web=nginx
-	docker exec "$name" test -d /etc/apache2 && web=apache
+	if docker exec "$name" test -d /etc/caddy; then
+		web=caddy
+	elif docker exec "$name" test -d /etc/apache2; then
+		web=apache
+	fi
 	[ "$join" = y ] && ui=n
 	docker exec -i "$name" sh -c 'cat > /root/rivocp-auto.ini && chmod 600 /root/rivocp-auto.ini' <<EOF
 [install]

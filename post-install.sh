@@ -10,7 +10,7 @@ if [ -f /etc/apt/sources.list.d/debian.sources ] && ! grep -q non-free /etc/apt/
 	sed -i 's/^Components: main$/Components: main contrib non-free/' /etc/apt/sources.list.d/debian.sources
 	apt-get update -qq
 fi
-apt-get install -y -qq rar >/dev/null
+apt-get install -y -qq rar >/dev/null || true
 # Postgrey listens on "localhost", which includes ::1; containers have no IPv6, so it fails
 if [ -f /etc/default/postgrey ]; then
 	sed -i 's/--inet=10023\b/--inet=127.0.0.1:10023/' /etc/default/postgrey
@@ -27,4 +27,13 @@ if [ "$MODE" = rivocp ]; then
 	mysql dbrivocp -e "UPDATE sys_user SET passwort = '$hash' WHERE username = 'admin'"
 	# the tests use the remote API (off by default on new installations)
 	sed -i 's/^remote_api_allowed=.*/remote_api_allowed=yes/' /usr/local/rivocp/security/security_settings.ini
+	# Ensure RivoCP Auth-Security Log & Filament assets are ready
+	mkdir -p /var/log/rivocp
+	touch /var/log/rivocp/auth.log
+	chown rivocp:adm /var/log/rivocp /var/log/rivocp/auth.log 2>/dev/null || true
+	chmod 0750 /var/log/rivocp
+	chmod 0640 /var/log/rivocp/auth.log
+	if [ -f /usr/local/rivocp/panel/artisan ]; then
+		(cd /usr/local/rivocp/panel && php artisan filament:assets --no-interaction >/dev/null 2>&1 || true)
+	fi
 fi

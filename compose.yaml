@@ -1,19 +1,21 @@
 # RivoCP — Docker Compose (Compose V2)
 #
 # Prerequisites (one-time image build via RivoCP AutoInstaller):
-#   bash ./rivocp-docker.sh image debian12
-#   bash ./rivocp-docker.sh install debian12 hybrid --use-php=8.5
+#   bash ./rivocp-docker.sh image debian13
+#   bash ./rivocp-docker.sh install debian13 hybrid --use-php=8.6
+#   # Or with Caddy (Auto-HTTPS & HTTP/3 QUIC):
+#   bash ./rivocp-docker.sh install debian13 caddy --use-php=8.6
 #
 # Start / Stop:
 #   docker compose up -d
 #   docker compose down
 #
-# Panel UI:       https://127.0.0.1:8080/   (admin / rivocpadmin)
+# Panel UI:       https://127.0.0.1:8080/admin   (admin / rivocpadmin)
 # Beszel Monitor: https://127.0.0.1:8090/
 
 services:
   rivocp:
-    image: ${RIVOCP_IMAGE:-rivocp-debian12:hybrid}
+    image: ${RIVOCP_IMAGE:-rivocp-debian13:hybrid}
     container_name: ${RIVOCP_CONTAINER:-rivocp-test}
     hostname: ${RIVOCP_FQDN:-server1.rivocp.test}
     cgroup: private
@@ -35,8 +37,10 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:${RIVOCP_BESZEL_PORT:-8090}:8090"
+      - "127.0.0.1:${RIVOCP_CROWDSEC_AGENT_PORT:-8095}:8095"
       - "127.0.0.1:80:80"
-      - "127.0.0.1:443:443"
+      - "127.0.0.1:443:443/tcp"
+      - "127.0.0.1:443:443/udp"
       - "127.0.0.1:3307:3306"
     volumes:
       - rivocp-www:/var/www
